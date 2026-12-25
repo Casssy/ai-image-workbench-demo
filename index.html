@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="AI 文生图工作台：纯静态产品演示。输入商品词，选择模型与场景，本地抽词并生成 4 张不同风格的示例图片。">
+  <title>AI 文生图工作台 · 电商素材智能生成平台（演示）</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="data.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#resultsPanel">跳到生成结果</a>
+
+  <div class="app-shell" id="appShell">
+    <header class="topbar">
+      <div class="brand" aria-label="AI 文生图工作台，电商素材智能生成平台">
+        <span class="brand__mark" aria-hidden="true">
+          <svg class="icon icon--sparkles" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M11.2 2.7 13 7.9l5.2 1.8L13 11.5l-1.8 5.2-1.8-5.2L4.2 9.7 9.4 7.9l1.8-5.2Z" fill="currentColor"/>
+            <path d="m18.4 14.1.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9.9-2.4Z" fill="currentColor" opacity=".82"/>
+          </svg>
+        </span>
+        <div class="brand__copy">
+          <h1 class="brand__title">AI 文生图工作台</h1>
+          <p class="brand__subtitle">电商素材智能生成平台</p>
+        </div>
+      </div>
+
+      <div class="topbar__actions">
+        <button class="history-trigger" id="historyTrigger" type="button" aria-haspopup="dialog">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M3.6 12a8.4 8.4 0 1 0 2.5-6"/>
+            <path d="M3.5 5.2V9h3.8"/>
+            <path d="M12 7.9V12l2.8 1.7"/>
+          </svg>
+          <span>历史记录</span>
+        </button>
+        <button class="demo-badge" id="demoBadge" type="button" aria-haspopup="dialog" aria-label="演示模式，点击查看关于这个演示">
+          <span class="demo-badge__dot" aria-hidden="true"></span>
+          <span>演示模式</span>
+        </button>
+        <span class="avatar" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="8.2" r="3.4"/>
+            <path d="M5.1 20c.7-3.3 3.4-5.2 6.9-5.2s6.2 1.9 6.9 5.2"/>
+          </svg>
+        </span>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar" aria-label="生成设置">
+        <div class="sidebar__scroll" id="sidebarScroll">
+          <section class="panel-section" aria-labelledby="promptHeading">
+            <div class="section-head">
+              <svg class="icon section-head__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M5 5.5h14a1 1 0 0 1 1 1v8.8a1 1 0 0 1-1 1h-6.8L8 19.6v-3.3H5a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1Z"/>
+                <path d="M8 9.2h8M8 12.6h5.2"/>
+              </svg>
+              <h2 class="section-head__title" id="promptHeading">提示词</h2>
+            </div>
+
+            <div class="prompt-field" id="promptField">
+              <label class="sr-only" for="promptInput">商品提示词</label>
+              <textarea
+                class="prompt-input"
+                id="promptInput"
+                name="prompt"
+                rows="3"
+                spellcheck="false"
+                autocomplete="off"
+                placeholder="描述你要生成的商品，例如：马克杯"
+                aria-describedby="promptHelp charCount promptError"
+                aria-invalid="false"
+              >马克杯</textarea>
+              <div class="prompt-field__meta">
+                <span class="prompt-field__hint" id="promptHelp">支持中英文混合输入</span>
+                <span class="char-count" id="charCount" aria-live="polite">3 字</span>
+              </div>
+            </div>
+            <p class="field-error" id="promptError" role="alert" hidden>请输入商品提示词，再开始生成。</p>
+          </section>
+
+          <div class="section-divider" role="presentation"></div>
+
+          <section class="panel-section" aria-labelledby="modelHeading">
+            <div class="section-head">
+              <svg class="icon section-head__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M4 7h8.2M16.8 7H20M4 17h3.2M11.8 17H20"/>
+                <circle cx="14.5" cy="7" r="2.2"/>
+                <circle cx="9.5" cy="17" r="2.2"/>
+              </svg>
+              <h2 class="section-head__title" id="modelHeading">模型选择</h2>
+            </div>
+
+            <div class="control">
+              <span class="control__label" id="diffusionLabel">扩散模型</span>
+              <div class="select" data-select="diffusion">
+                <button class="select__trigger" id="diffusionTrigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="diffusionMenu" aria-labelledby="diffusionLabel diffusionValue">
+                  <span class="select__value" id="diffusionValue"></span>
+                  <span class="select__tag" id="diffusionTag"></span>
+                  <svg class="icon select__chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6.5 9.3 5.5 5.5 5.5-5.5"/></svg>
+                </button>
+                <div class="select__menu" id="diffusionMenu" role="listbox" aria-labelledby="diffusionLabel" hidden></div>
+              </div>
+            </div>
+
+            <div class="control">
+              <span class="control__label" id="llmLabel">LLM 模型</span>
+              <div class="select" data-select="llm">
+                <button class="select__trigger" id="llmTrigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="llmMenu" aria-labelledby="llmLabel llmValue">
+                  <span class="select__value" id="llmValue"></span>
+                  <span class="select__tag" id="llmTag"></span>
+                  <svg class="icon select__chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6.5 9.3 5.5 5.5 5.5-5.5"/></svg>
+                </button>
+                <div class="select__menu" id="llmMenu" role="listbox" aria-labelledby="llmLabel" hidden></div>
+              </div>
+            </div>
+          </section>
+
+          <div class="section-divider" role="presentation"></div>
+
+          <section class="panel-section" aria-labelledby="sceneHeading">
+            <div class="section-head">
+              <svg class="icon section-head__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/>
+                <circle cx="8.6" cy="9.5" r="1.4"/>
+                <path d="m4.2 17 4.4-4 3.2 2.8 2.3-1.9 5.7 4.9"/>
+              </svg>
+              <h2 class="section-head__title" id="sceneHeading">生图场景</h2>
+            </div>
+
+            <div class="control">
+              <span class="control__label" id="l1Label">一级场景</span>
+              <div class="select" data-select="l1">
+                <button class="select__trigger" id="l1Trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="l1Menu" aria-labelledby="l1Label l1Value">
+                  <span class="select__value" id="l1Value"></span>
+                  <svg class="icon select__chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6.5 9.3 5.5 5.5 5.5-5.5"/></svg>
+                </button>
+                <div class="select__menu" id="l1Menu" role="listbox" aria-labelledby="l1Label" hidden></div>
+              </div>
+            </div>
+
+            <div class="control">
+              <span class="control__label" id="l2Label">二级场景</span>
+              <div class="select" data-select="l2">
+                <button class="select__trigger" id="l2Trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="l2Menu" aria-labelledby="l2Label l2Value">
+                  <span class="select__value" id="l2Value"></span>
+                  <svg class="icon select__chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6.5 9.3 5.5 5.5 5.5-5.5"/></svg>
+                </button>
+                <div class="select__menu" id="l2Menu" role="listbox" aria-labelledby="l2Label" hidden></div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="sidebar__footer">
+          <button class="primary-btn" id="generateBtn" type="button">
+            <span class="spinner" id="generateSpinner" aria-hidden="true" hidden></span>
+            <svg class="icon primary-btn__icon" id="generateIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M11.2 2.7 13 7.9l5.2 1.8L13 11.5l-1.8 5.2-1.8-5.2L4.2 9.7 9.4 7.9l1.8-5.2Z" fill="currentColor"/>
+              <path d="m18.4 14.1.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9.9-2.4Z" fill="currentColor" opacity=".82"/>
+            </svg>
+            <span id="generateBtnLabel">立即生成 4 张</span>
+          </button>
+          <p class="sidebar__note">AI 将自动优化提示词并生成 4 种不同风格的图片<span class="nowrap">（演示模式 · 本地模拟）</span></p>
+        </div>
+      </aside>
+
+      <main class="results" id="resultsPanel" tabindex="-1" aria-label="生成结果">
+        <div class="results__head">
+          <div class="results__heading">
+            <h2 class="results__title">生成结果 <span class="results__count" id="resultCount">共 4 张</span></h2>
+            <span class="results__status" id="resultStatus" hidden>
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="resultStatusText">正在生成</span>
+            </span>
+          </div>
+          <button class="ghost-btn" id="refreshBtn" type="button">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M20 11a8 8 0 0 0-14.7-4.5L4 8"/>
+              <path d="M4 4v4.2h4.2"/>
+              <path d="M4 13a8 8 0 0 0 14.7 4.5L20 16"/>
+              <path d="M20 20v-4.2h-4.2"/>
+            </svg>
+            <span id="refreshBtnLabel">全部换一批</span>
+          </button>
+        </div>
+
+        <div class="results-grid" id="resultsGrid" aria-live="polite" aria-busy="false" aria-label="生成结果列表"></div>
+
+        <div class="results__disclaimer">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="8.6"/>
+            <path d="M12 10.8v5.4"/>
+            <path d="M12 7.7h.01"/>
+          </svg>
+          <span>演示图库 · 图片为预置示例/程序化占位，非实时生成</span>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- 关于这个演示 -->
+  <dialog class="dialog dialog--about" id="aboutDialog" aria-labelledby="aboutTitle">
+    <div class="dialog__panel">
+      <header class="dialog__head">
+        <div>
+          <p class="dialog__eyebrow">演示模式 · A 方案</p>
+          <h2 class="dialog__title" id="aboutTitle">关于这个演示</h2>
+        </div>
+        <button class="icon-btn" type="button" data-close-dialog aria-label="关闭演示说明">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6.2 6.2 11.6 11.6M17.8 6.2 6.2 17.8"/></svg>
+        </button>
+      </header>
+      <div class="dialog__body">
+        <ul class="about-list">
+          <li>
+            <span class="about-list__mark" aria-hidden="true">真</span>
+            <p><strong>词库与交互是真实的。</strong>35 行场景词表从 xlsx 原样内置，场景联动、4 组抽词、提示词拼接、换一批和单张重绘都在本地实际运行。</p>
+          </li>
+          <li>
+            <span class="about-list__mark" aria-hidden="true">真</span>
+            <p><strong>生成形态是真实的。</strong>每次得到 4 张不同风格的图片；可以只改其中一张的提示词后单独重绘，其余 3 张保持不变。</p>
+          </li>
+          <li>
+            <span class="about-list__mark about-list__mark--muted" aria-hidden="true">拟</span>
+            <p><strong>模型调用是模拟的。</strong>扩散模型与 LLM 下拉只改变演示状态和提示词措辞，不连接任何真实模型，也不需要 API Key。</p>
+          </li>
+          <li>
+            <span class="about-list__mark about-list__mark--muted" aria-hidden="true">拟</span>
+            <p><strong>图片是预置的。</strong>卡片图片来自本地马克杯样张或程序化 SVG 占位图，不会实时生成，也不产生费用。</p>
+          </li>
+          <li>
+            <span class="about-list__mark about-list__mark--muted" aria-hidden="true">拟</span>
+            <p><strong>没有任何网络请求。</strong>页面可离线双击打开；历史记录只保存在当前浏览器的 localStorage 中，最多 30 条。</p>
+          </li>
+          <li>
+            <span class="about-list__mark about-list__mark--muted" aria-hidden="true">示</span>
+            <p><strong>用途是方案展示。</strong>这个页面用于产品方案讲解与交互验证，不代表真实生成效果。</p>
+          </li>
+        </ul>
+      </div>
+      <footer class="dialog__foot dialog__foot--between">
+        <span class="dialog__footnote">零网络请求 · 零费用 · 不上传数据</span>
+        <button class="btn btn--primary" type="button" data-close-dialog>知道了</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- 单张提示词编辑 -->
+  <dialog class="dialog dialog--edit" id="editDialog" aria-labelledby="editTitle">
+    <form class="dialog__panel" id="editForm" novalidate>
+      <header class="dialog__head">
+        <div>
+          <p class="dialog__eyebrow" id="editEyebrow">单张重绘</p>
+          <h2 class="dialog__title" id="editTitle">编辑提示词</h2>
+        </div>
+        <button class="icon-btn" type="button" id="editCloseBtn" aria-label="关闭编辑提示词">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6.2 6.2 11.6 11.6M17.8 6.2 6.2 17.8"/></svg>
+        </button>
+      </header>
+      <div class="dialog__body">
+        <div class="edit-context">
+          <span class="card__index edit-context__index" id="editCardIndex">#1</span>
+          <span class="tag" id="editModelTag"></span>
+          <span class="tag" id="editSceneTag"></span>
+        </div>
+        <div class="edit-label-row">
+          <label class="edit-label" for="editPromptInput">这张图的完整提示词</label>
+          <span class="char-count" id="editCharCount">0 字</span>
+        </div>
+        <textarea class="edit-input" id="editPromptInput" name="editPrompt" rows="7" spellcheck="false" aria-describedby="editError editHint" aria-invalid="false"></textarea>
+        <p class="field-error" id="editError" role="alert" hidden>提示词不能为空，请输入内容后再保存。</p>
+        <p class="edit-hint" id="editHint">保存后只会重新生成这一张，另外 3 张保持不变。新卡片仍保留原来的扩散模型与场景标签，这个操作不会调用真实模型。</p>
+      </div>
+      <footer class="dialog__foot">
+        <button class="btn btn--quiet" type="button" id="editCancelBtn">取消</button>
+        <button class="btn btn--primary" type="submit" id="editSaveBtn">保存并重新生成</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- 历史记录抽屉 -->
+  <dialog class="dialog dialog--drawer" id="historyDialog" aria-labelledby="historyTitle">
+    <div class="drawer">
+      <header class="drawer__head">
+        <div>
+          <p class="dialog__eyebrow">当前浏览器 · 最多 30 条</p>
+          <h2 class="dialog__title" id="historyTitle">历史记录</h2>
+        </div>
+        <button class="icon-btn" type="button" id="historyCloseBtn" aria-label="关闭历史记录">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6.2 6.2 11.6 11.6M17.8 6.2 6.2 17.8"/></svg>
+        </button>
+      </header>
+      <p class="drawer__note" id="historyStorageNote" hidden></p>
+      <div class="drawer__body" id="historyBody"></div>
+      <footer class="drawer__foot">
+        <span class="drawer__count" id="historyCount" aria-live="polite">共 0 条</span>
+        <span class="drawer__notice" id="historyNotice" role="status" aria-live="polite"></span>
+        <button class="btn btn--danger-quiet" type="button" id="clearHistoryBtn">清空历史记录</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- 结果卡片模板（内容全部由 JS 用 textContent 填充） -->
+  <template id="cardTemplate">
+    <article class="card">
+      <div class="card__media">
+        <img class="card__img" alt="" width="1000" height="1000" decoding="async" draggable="false">
+        <span class="card__index"></span>
+        <span class="card__sample" hidden>示例</span>
+        <div class="card__media-state" hidden>
+          <span class="spinner spinner--dark" aria-hidden="true"></span>
+          <span>重绘中…</span>
+        </div>
+      </div>
+      <div class="card__body">
+        <div class="card__tags">
+          <span class="tag tag--model"></span>
+          <span class="tag tag--scene"></span>
+        </div>
+        <p class="card__prompt"></p>
+        <div class="card__foot">
+          <button class="card__edit" type="button">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/>
+              <path d="m13.6 7.4 3 3"/>
+            </svg>
+            <span>编辑提示词</span>
+          </button>
+        </div>
+      </div>
+    </article>
+  </template>
+</body>
+</html>
