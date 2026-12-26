@@ -123,6 +123,8 @@
     llmModels: [],
     samples: [],
     prompt: '马克杯',
+    autoPromptBase: '马克杯',
+    referenceObjectUrl: '',
     diffusionId: 'sdxl',
     llmId: 'claude35',
     l1: '',
@@ -313,12 +315,15 @@
       'generateBtn', 'generateSpinner', 'generateIcon', 'generateBtnLabel',
       'resultsPanel', 'resultCount', 'resultStatus', 'resultStatusText',
       'refreshBtn', 'refreshBtnLabel', 'resultsGrid', 'toast',
-      'demoBadge', 'historyTrigger',
+      'demoBadge', 'historyTrigger', 'historyBadge',
+      'sidebarToggle', 'sidebarScroll',
+      'referenceInput', 'referenceBtn', 'referencePreview', 'referenceBox',
+      'autoPromptBtn',
       'aboutDialog', 'editDialog', 'editForm', 'editEyebrow', 'editTitle', 'editCloseBtn',
       'editCardIndex', 'editModelTag', 'editSceneTag', 'editPromptInput', 'editCharCount',
       'editError', 'editHint', 'editSaveBtn', 'editCancelBtn',
       'historyDialog', 'historyCloseBtn', 'historyBody', 'historyCount',
-      'historyNotice', 'historyStorageNote', 'clearHistoryBtn', 'sidebarScroll',
+      'historyNotice', 'historyStorageNote', 'clearHistoryBtn',
       'cardTemplate'
     ];
     ids.forEach(function (id) {
@@ -351,6 +356,7 @@
     initModelDefaults();
     initSceneDefaults();
     dom.promptInput.value = state.prompt;
+    state.autoPromptBase = state.prompt;
     updateWordCount();
     initHistoryStorage();
     initSelectControls();
@@ -368,7 +374,7 @@
     dom.generateBtn.classList.remove('is-loading');
     dom.generateSpinner.hidden = true;
     dom.generateIcon.hidden = false;
-    dom.generateBtnLabel.textContent = '立即生成 4 张';
+    dom.generateBtnLabel.textContent = '生成商品图';
     dom.refreshBtn.disabled = true;
     dom.resultCount.textContent = '共 0 张';
     dom.resultsGrid.setAttribute('aria-busy', 'false');
@@ -730,6 +736,10 @@
     dom.promptInput.addEventListener('input', handlePromptInput);
     dom.generateBtn.addEventListener('click', function () { startBatchFromControls('generate'); });
     dom.refreshBtn.addEventListener('click', function () { startBatchFromControls('refresh'); });
+    dom.sidebarToggle.addEventListener('click', toggleSidebar);
+    dom.referenceBtn.addEventListener('click', function () { dom.referenceInput.click(); });
+    dom.referenceInput.addEventListener('change', handleReferenceFile);
+    dom.autoPromptBtn.addEventListener('click', handleAutoPrompt);
 
     dom.editForm.addEventListener('submit', handleEditSubmit);
     dom.editPromptInput.addEventListener('input', handleEditInput);
@@ -874,11 +884,75 @@
    * ------------------------------------------------------- */
   function handlePromptInput() {
     state.prompt = dom.promptInput.value;
+    state.autoPromptBase = dom.promptInput.value;
     updateWordCount();
     if (dom.promptInput.value.trim()) {
       setPromptError(false);
     }
     handleConfigChangedDuringBatch();
+  }
+
+  function toggleSidebar() {
+    var shell = byId('appShell');
+    if (!shell || !dom.sidebarToggle) return;
+    var collapsed = shell.classList.toggle('is-sidebar-collapsed');
+    dom.sidebarToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    dom.sidebarToggle.setAttribute('aria-label', collapsed ? '展开生成设置' : '折叠生成设置');
+    dom.sidebarToggle.setAttribute('title', collapsed ? '展开生成设置' : '折叠生成设置');
+    closeAllSelects();
+  }
+
+  function handleReferenceFile() {
+    var file = dom.referenceInput.files && dom.referenceInput.files[0];
+    if (!file) return;
+    if (file.type && file.type.indexOf('image/') !== 0) {
+      showToast('请选择图片文件');
+      dom.referenceInput.value = '';
+      return;
+    }
+    if (state.referenceObjectUrl) {
+      URL.revokeObjectURL(state.referenceObjectUrl);
+    }
+    state.referenceObjectUrl = URL.createObjectURL(file);
+    dom.referencePreview.src = state.referenceObjectUrl;
+    dom.referencePreview.hidden = false;
+    dom.referenceBox.classList.add('has-image');
+    var label = dom.referenceBtn.querySelector('span');
+    if (label) label.textContent = '更换参考图';
+    // 允许用户再次选择同一个文件。
+    dom.referenceInput.value = '';
+  }
+
+  function handleAutoPrompt() {
+    if (!state.dataValid) return;
+    var scene = getCurrentScene();
+    if (!scene) return;
+
+    var base = String(state.autoPromptBase == null ? '' : state.autoPromptBase).trim();
+    if (!base) {
+      base = '马克杯';
+      state.autoPromptBase = base;
+    }
+
+    var parts = [base];
+    if (scene.l2) parts.push(scene.l2 + '场景');
+    if (scene.styles && scene.styles[0]) parts.push(scene.styles[0]);
+    if (scene.qualities && scene.qualities[0]) parts.push(scene.qualities[0]);
+    parts.push('主体清晰', '光线柔和');
+
+    var suggestion = parts.join('，');
+    dom.promptInput.value = suggestion;
+    state.prompt = suggestion;
+    updateWordCount();
+    setPromptError(false);
+    handleConfigChangedDuringBatch();
+    dom.promptInput.focus();
+    try {
+      var length = suggestion.length;
+      dom.promptInput.setSelectionRange(length, length);
+    } catch (error) {
+      // 极少数环境不支持 setSelectionRange，不影响输入。
+    }
   }
 
   function updateWordCount() {
@@ -1177,6 +1251,11 @@
     var sceneTag = fragment.querySelector('.tag--scene');
     var promptEl = fragment.querySelector('.card__prompt');
     var editBtn = fragment.querySelector('.card__edit');
+    var downloadBtn = fragment.querySelector('[data-card-action="download"]');
+    var redrawBtn = fragment.querySelector('[data-card-action="redraw"]');
+    var modifierForm = fragment.querySelector('.card__modifier-form');
+    var modifierInput = fragment.querySelector('.card__modifier-input');
+    var applyBtn = fragment.querySelector('.card__apply-btn');
 
     article.dataset.cardId = card.id;
     article.style.setProperty('--i', String(index % 4));
@@ -1185,7 +1264,9 @@
     article.setAttribute('aria-label', '第 ' + (index + 1) + ' 张' + (card.isSample ? '示例' : '生成') + '结果');
 
     indexBadge.textContent = '#' + (index + 1);
-    sampleBadge.hidden = !card.isSample;
+    indexBadge.hidden = true;
+    sampleBadge.hidden = false;
+    sampleBadge.textContent = card.isSample ? '示例' : '生成';
 
     img.alt = buildImageAlt(card, index + 1);
     img.dataset.fallbackApplied = card.imageFallback ? '1' : '0';
@@ -1204,7 +1285,75 @@
       openEditDialog(card.id);
     });
 
+    if (redrawBtn) {
+      redrawBtn.disabled = Boolean(card.loading);
+      redrawBtn.setAttribute('aria-label', '重绘第 ' + (index + 1) + ' 张商品图');
+      redrawBtn.setAttribute('title', '重绘');
+      redrawBtn.addEventListener('click', function () {
+        openEditDialog(card.id);
+      });
+    }
+
+    if (downloadBtn) {
+      downloadBtn.disabled = Boolean(card.loading);
+      downloadBtn.setAttribute('aria-label', '下载第 ' + (index + 1) + ' 张商品图');
+      downloadBtn.setAttribute('title', '下载');
+      downloadBtn.addEventListener('click', function () {
+        downloadCardImage(card.id, index);
+      });
+    }
+
+    if (modifierInput) modifierInput.disabled = Boolean(card.loading);
+    if (applyBtn) applyBtn.disabled = Boolean(card.loading);
+    if (modifierForm) {
+      modifierForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        applyCardModifier(card.id);
+      });
+    }
+
     return article;
+  }
+
+  function downloadCardImage(cardId, index) {
+    var card = state.cards.find(function (item) { return item.id === cardId; });
+    if (!card || !card.image) return;
+    var src = card.image;
+    var extension = 'jpg';
+    if (src.indexOf('data:image/svg+xml') === 0 || /\.svg(\?|$)/i.test(src)) {
+      extension = 'svg';
+    } else if (src.indexOf('data:image/png') === 0 || /\.png(\?|$)/i.test(src)) {
+      extension = 'png';
+    } else if (src.indexOf('data:image/webp') === 0 || /\.webp(\?|$)/i.test(src)) {
+      extension = 'webp';
+    }
+    var anchor = document.createElement('a');
+    anchor.href = src;
+    anchor.download = '商品图-' + (index + 1) + '.' + extension;
+    anchor.rel = 'noopener';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  }
+
+  function applyCardModifier(cardId) {
+    if (!state.dataValid || state.isBatchLoading) return;
+    var cardIndex = state.cards.findIndex(function (item) { return item.id === cardId; });
+    if (cardIndex < 0) return;
+    var card = state.cards[cardIndex];
+    if (card.loading) return;
+
+    var cardEl = findCardElement(cardId);
+    var input = cardEl ? cardEl.querySelector('.card__modifier-input') : null;
+    if (!input) return;
+    var modifier = input.value.trim();
+    if (!modifier) {
+      input.focus();
+      return;
+    }
+    var basePrompt = card.prompt.replace(/[。\s]+$/, '');
+    var newPrompt = basePrompt + '；追加修改：' + modifier + '。';
+    beginSingleRegeneration(card, newPrompt);
   }
 
   function makeSkeletonCard() {
@@ -1265,7 +1414,7 @@
           kind: 'empty',
           icon: 'image',
           title: '还没有生成结果',
-          copy: '在左侧写下商品词，选择模型与场景，点击「立即生成 4 张」开始。'
+          copy: '在左侧写下商品词，选择模型与场景，点击「生成商品图」开始。'
         }));
       } else {
         state.cards.forEach(function (card, index) {
@@ -1294,7 +1443,7 @@
     dom.generateBtn.classList.toggle('is-loading', state.isBatchLoading);
     dom.generateSpinner.hidden = !state.isBatchLoading;
     dom.generateIcon.hidden = state.isBatchLoading;
-    dom.generateBtnLabel.textContent = state.isBatchLoading ? '正在生成…' : '立即生成 4 张';
+    dom.generateBtnLabel.textContent = state.isBatchLoading ? '正在生成…' : '生成商品图';
     dom.generateBtn.setAttribute('aria-busy', state.isBatchLoading ? 'true' : 'false');
 
     dom.refreshBtn.disabled = !state.dataValid || busy || state.cards.length === 0;
@@ -1569,6 +1718,10 @@
     if (overlay) overlay.hidden = !loading;
     var editButton = cardEl.querySelector('.card__edit');
     if (editButton) editButton.disabled = loading || state.isBatchLoading;
+    var controls = cardEl.querySelectorAll('.card__action, .card__modifier-input, .card__apply-btn');
+    Array.prototype.forEach.call(controls, function (control) {
+      control.disabled = loading || state.isBatchLoading;
+    });
   }
 
   /* ---------------------------------------------------------
@@ -1784,6 +1937,20 @@
     dom.historyStorageNote.textContent = show
       ? '当前浏览器无法使用本地存储（localStorage），历史记录只在本次会话中保留，关闭页面后会丢失。'
       : '';
+    updateHistoryBadge();
+  }
+
+  function updateHistoryBadge() {
+    if (!dom.historyBadge) return;
+    var count = state.history.length;
+    dom.historyBadge.hidden = count === 0;
+    dom.historyBadge.textContent = count > 99 ? '99+' : String(count);
+    if (dom.historyTrigger) {
+      dom.historyTrigger.setAttribute(
+        'aria-label',
+        count > 0 ? '历史记录，共 ' + count + ' 条' : '历史记录'
+      );
+    }
   }
 
   function formatHistoryTime(timestamp) {
@@ -2054,6 +2221,7 @@
     state.l2 = scene.l2;
 
     dom.promptInput.value = record.prompt;
+    state.autoPromptBase = record.prompt;
     updateWordCount();
     setPromptError(false);
 
