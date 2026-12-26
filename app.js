@@ -1258,6 +1258,9 @@
     var applyBtn = fragment.querySelector('.card__apply-btn');
 
     article.dataset.cardId = card.id;
+    if (card.image) {
+      article.style.setProperty('--card-image', 'url("' + card.image.replace(/"/g, '%22') + '")');
+    }
     article.style.setProperty('--i', String(index % 4));
     article.classList.toggle('is-loading', Boolean(card.loading));
     article.setAttribute('aria-busy', card.loading ? 'true' : 'false');
